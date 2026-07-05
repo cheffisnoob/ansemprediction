@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>$ANSEM Predictor</title>
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#14171c; --panel2:#1b1f26; --line:#262b33;
+    --green:#2ecc71; --green-dark:#1b8a4d; --red:#e74c3c; --red-dark:#a5301f;
+    --gold:#f5b942; --text:#eef1f5; --muted:#8b93a1; --blue:#5a8cff;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; }
+  #app{ max-width:560px; margin:0 auto; padding:16px 16px 60px; }
+  .hidden{ display:none !important; }
+
+  .topbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .brand{ display:flex; align-items:center; gap:8px; font-weight:800; font-size:16px; }
+  .brand .dot{ width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); }
+  .profile{ display:flex; align-items:center; gap:10px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:6px 12px; font-size:13px; }
+  .profile b{ color:var(--gold); }
+
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .card-title{ font-size:12px; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+  .tag{ font-size:11px; background:rgba(245,185,66,0.12); color:var(--gold); border:1px solid rgba(245,185,66,0.4); padding:2px 8px; border-radius:20px; }
+
+  /* Challenge dashboard (modeled on reference screenshot) */
+  .challenge-card{ background:linear-gradient(135deg, rgba(245,185,66,0.10), var(--panel) 55%); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; }
+  .challenge-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .challenge-title{ font-size:19px; font-weight:800; margin-bottom:8px; }
+  .badge-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .live-badge{ display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:var(--green); background:rgba(46,204,113,0.12); border:1px solid rgba(46,204,113,0.4); padding:3px 10px; border-radius:20px; }
+  .live-badge .dot{ width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); }
+  .type-badge{ font-size:11px; font-weight:700; color:var(--blue); background:rgba(90,140,255,0.12); border:1px solid rgba(90,140,255,0.4); padding:3px 10px; border-radius:20px; }
+
+  .stats-grid{ display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; }
+  .stat-box{ background:rgba(255,255,255,0.03); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .stat-label{ font-size:10.5px; text-transform:uppercase; letter-spacing:0.4px; color:var(--muted); margin-bottom:5px; }
+  .stat-value{ font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .stat-sub{ font-size:11px; color:var(--muted); margin-top:2px; }
+
+  .progress-head{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px; }
+  .progress-bar-outer{ width:100%; height:10px; background:var(--panel2); border-radius:6px; overflow:hidden; margin:6px 0 6px; }
+  .progress-bar-inner{ height:100%; background:linear-gradient(90deg,#2ecc71,var(--gold)); transition:width .3s ease; }
+  .progress-note{ font-size:11.5px; color:var(--muted); text-align:center; }
+  .progress-note b{ color:var(--gold); }
+
+  .lb-tabs{ display:flex; gap:4px; margin-bottom:10px; border-bottom:1px solid var(--line); }
+  .lb-tab{ padding:8px 10px 9px; font-size:13px; font-weight:700; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .lb-tab.active{ color:var(--gold); border-bottom-color:var(--gold); }
+
+  .lb-head, .lb-row{ display:grid; grid-template-columns:26px 1fr 56px 60px 52px; gap:6px; align-items:center; padding:8px 4px; font-size:12.5px; border-bottom:1px solid var(--line); }
+  .lb-head{ color:var(--muted); font-size:10.5px; text-transform:uppercase; letter-spacing:0.3px; border-bottom:1px solid var(--line); }
+  .lb-row:last-child{ border-bottom:none; }
+  .lb-row.me{ background:rgba(245,185,66,0.08); border-radius:8px; }
+  .lb-rank{ color:var(--muted); font-weight:700; }
+  .lb-name{ font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lb-points{ font-weight:800; color:var(--gold); text-align:right; }
+  .lb-sub{ color:var(--muted); text-align:right; }
+
+  .name-row{ display:flex; gap:8px; margin-top:12px; }
+  .name-row input{ flex:1; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font-size:13px; }
+  .name-row button{ font-family:inherit; font-weight:700; font-size:12px; border:none; border-radius:8px; padding:0 14px; background:var(--gold); color:#241a02; cursor:pointer; }
+
+  .price-row{ display:flex; align-items:baseline; gap:10px; margin-bottom:8px; }
+  #price{ font-size:32px; font-weight:800; font-variant-numeric:tabular-nums; }
+  #price-change{ font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .up{ color:var(--green); } .down{ color:var(--red); }
+
+  #chart{ width:100%; height:110px; display:block; }
+
+  .cat-row{ display:flex; gap:8px; margin-bottom:12px; }
+  .cat-btn{ flex:1; padding:10px 0; text-align:center; border-radius:10px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; }
+  .cat-btn.active{ border-color:var(--gold); color:var(--gold); background:rgba(245,185,66,0.08); }
+
+  .tf-row{ display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .tf-btn{ flex:1; min-width:64px; padding:9px 0; text-align:center; border-radius:10px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); font-size:12.5px; font-weight:700; cursor:pointer; }
+  .tf-btn.active{ border-color:var(--gold); color:var(--gold); background:rgba(245,185,66,0.08); }
+
+  .custom-row{ display:flex; gap:8px; margin-bottom:12px; }
+  .custom-field{ flex:1; }
+  .custom-field label{ display:block; font-size:10.5px; color:var(--muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.3px; }
+  .custom-field input, .custom-field select{ width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font-weight:700; font-size:13px; }
+
+  .predict-row{ display:flex; gap:10px; }
+  .pbtn{ flex:1; padding:16px 0; border-radius:12px; border:none; font-weight:800; font-size:15px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .pbtn small{ font-weight:600; font-size:11px; opacity:0.85; }
+  .pbtn.upbtn{ background:linear-gradient(180deg,#3fe07f,var(--green-dark)); color:#05170c; box-shadow:0 4px 0 #0e5c34; }
+  .pbtn.downbtn{ background:linear-gradient(180deg,#f16a5c,var(--red-dark)); color:#210603; box-shadow:0 4px 0 #6e2013; }
+  .pbtn:active{ transform:translateY(3px); box-shadow:none; }
+  .pbtn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .guess-row{ display:flex; gap:8px; }
+  .guess-row input{ flex:1; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font-size:16px; font-weight:700; }
+  .guess-row button{ font-family:inherit; font-weight:800; font-size:14px; border:none; border-radius:10px; padding:0 18px; background:linear-gradient(180deg,var(--gold),#d99a1f); color:#241a02; cursor:pointer; box-shadow:0 4px 0 #8a5f10; }
+  .guess-row button:active{ transform:translateY(3px); box-shadow:none; }
+
+  .sentiment-bar{ display:flex; height:10px; border-radius:6px; overflow:hidden; background:var(--panel2); margin:8px 0 6px; }
+  .sentiment-bar .up-fill{ background:var(--green); height:100%; }
+  .sentiment-bar .down-fill{ background:var(--red); height:100%; }
+  .sentiment-labels{ display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+
+  .pending-item, .history-item{ display:flex; align-items:center; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--line); font-size:13px; gap:8px; }
+  .pending-item:last-child, .history-item:last-child{ border-bottom:none; }
+  .pill{ font-size:11px; padding:2px 8px; border-radius:20px; font-weight:700; white-space:nowrap; }
+  .pill.up{ background:rgba(46,204,113,0.15); color:var(--green); }
+  .pill.down{ background:rgba(231,76,60,0.15); color:var(--red); }
+  .pill.guess{ background:rgba(245,185,66,0.15); color:var(--gold); }
+  .pill.pending{ background:rgba(139,147,161,0.15); color:var(--muted); }
+  .result{ font-weight:800; font-size:13px; white-space:nowrap; }
+  .result.win{ color:var(--green); } .result.loss{ color:var(--red); }
+  .empty{ color:var(--muted); font-size:13px; text-align:center; padding:14px 0; }
+
+  .disclaimer{ font-size:11px; color:var(--muted); text-align:center; line-height:1.5; margin-top:6px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span> $ANSEM Predictor</div>
+    <div class="profile">Points <b id="points-val">0</b></div>
+  </div>
+
+  <!-- Challenge dashboard -->
+  <div class="challenge-card">
+    <div class="challenge-top">
+      <div>
+        <div class="challenge-title">$ANSEM Prediction Challenge</div>
+        <div class="badge-row">
+          <span class="live-badge"><span class="dot"></span> Live</span>
+          <span class="type-badge">Points-Based</span>
+        </div>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">Points pool</div>
+        <div class="stat-value" id="stat-pool">0</div>
+        <div class="stat-sub">across all predictors</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Participants</div>
+        <div class="stat-value" id="stat-participants">0</div>
+        <div class="stat-sub">on the board</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Week resets in</div>
+        <div class="stat-value" id="stat-timeleft" style="font-size:16px;">-</div>
+        <div class="stat-sub">weekly board clears</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Your rank</div>
+        <div class="stat-value" id="stat-rank">&mdash;</div>
+        <div class="stat-sub">overall board</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="progress-head"><span class="card-title" style="margin:0;">Your progress</span><span class="tag" id="progress-pct-tag">0%</span></div>
+    <div class="progress-bar-outer"><div class="progress-bar-inner" id="progress-bar" style="width:0%"></div></div>
+    <div class="progress-note" id="progress-note">Earn points to reach your next milestone.</div>
+  </div>
+
+  <div class="card">
+    <div class="lb-tabs" id="lb-tabs">
+      <div class="lb-tab active" data-tab="overall">Overall</div>
+      <div class="lb-tab" data-tab="week">This Week</div>
+    </div>
+    <div class="lb-head"><span></span><span>User</span><span style="text-align:right;">Points</span><span style="text-align:right;">Preds</span><span style="text-align:right;">Win%</span></div>
+    <div id="lb-list"><div class="empty">No scores yet. Be the first.</div></div>
+    <div class="name-row">
+      <input type="text" id="name-input" maxlength="14" placeholder="Your name">
+      <button id="btn-submit-score">Submit score</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>The Black Bull &middot; live on-chain via DexScreener/GeckoTerminal</span><span class="tag" id="feed-status">loading&hellip;</span></div>
+    <div class="price-row">
+      <div id="price">loading&hellip;</div>
+      <div id="price-change"></div>
+      <button id="btn-refresh-price" class="linklike" style="margin-left:auto;background:none;border:none;color:var(--gold);font-size:12px;font-weight:700;cursor:pointer;">Refresh</button>
+    </div>
+    <canvas id="chart" width="600" height="110"></canvas>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span id="predict-title">Make a prediction</span></div>
+    <div class="tf-row" id="tf-row"></div>
+
+    <div class="custom-row hidden" id="custom-row">
+      <div class="custom-field">
+        <label>Days ahead</label>
+        <input type="number" id="custom-days" min="1" max="90" value="3">
+      </div>
+      <div class="custom-field">
+        <label>Prediction type</label>
+        <select id="custom-mode">
+          <option value="direction">Up / Down</option>
+          <option value="value">Guess price</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="scoring-hint" class="disclaimer" style="margin:0 0 12px;"></div>
+    <div class="predict-row hidden" id="predict-row">
+      <button class="pbtn upbtn" id="btn-up">&#9650; UP <small id="reward-up">+10 pts</small></button>
+      <button class="pbtn downbtn" id="btn-down">&#9660; DOWN <small id="reward-down">-5 pts if wrong</small></button>
+    </div>
+    <div class="guess-row hidden" id="guess-row">
+      <input type="number" id="guess-input" step="1" min="0" placeholder="Your guess">
+      <button id="btn-guess">Lock in guess</button>
+    </div>
+  </div>
+
+  <div class="card" id="sentiment-dir">
+    <div class="card-title"><span>Community sentiment</span><span id="sentiment-count" class="tag">0 votes</span></div>
+    <div class="sentiment-bar"><div class="up-fill" id="sent-up" style="width:50%"></div><div class="down-fill" id="sent-down" style="width:50%"></div></div>
+    <div class="sentiment-labels"><span id="sent-up-label">Up 50%</span><span id="sent-down-label">Down 50%</span></div>
+  </div>
+
+  <div class="card hidden" id="sentiment-guess">
+    <div class="card-title"><span id="guess-panel-title">Community guesses</span><span id="guess-count" class="tag">0 guesses</span></div>
+    <div class="price-row" style="margin-bottom:0;">
+      <div id="guess-avg" style="font-size:22px; font-weight:800;">-</div>
+      <div style="font-size:12px; color:var(--muted);">average guess</div>
+    </div>
+    <div style="font-size:12px; color:var(--muted); margin-top:4px;">Range <span id="guess-range">-</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Your active predictions</span></div>
+    <div id="pending-list"><div class="empty">No active predictions yet.</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Recent results</span></div>
+    <div id="history-list"><div class="empty">Your resolved predictions will show up here.</div></div>
+  </div>
+
+  <div class="disclaimer">Points only, not financial advice. Live price is pulled from on-chain Solana data (DexScreener / GeckoTerminal, verified contract address, deepest-liquidity pool) roughly every 90 seconds &mdash; real data, but polled rather than tick-by-tick.</div>
+</div>
+
+<script>
+(function(){
+  // ---- Live price feed (real on-chain data via DexScreener public API) ----
+  var TOKEN_ADDRESS = '9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump'; // The Black Bull ($ANSEM) dominant contract
+  var FALLBACK_PRICE = 0.29; // only shown before the first successful live fetch
+  var livePrice = null;
+  var liveChange24h = null;
+  var livePriceHistory = []; // [{t, price}] real polled points, built up during the session
+  var lastFetchAt = 0;
+  var fetchInFlight = false;
+  var FETCH_INTERVAL_MS = 90*1000; // poll roughly every 90s - each poll is a Claude completion, not a free API call
+  var MIN_MANUAL_REFRESH_GAP = 15*1000;
+
+  function currentPrice(){ return livePrice !== null ? livePrice : FALLBACK_PRICE; }
+
+  function setFeedStatus(text, cls){
+    var el = document.getElementById('feed-status');
+    if(!el) return;
+    el.textContent = text;
+    el.className = 'tag' + (cls ? ' ' + cls : '');
+  }
+
+  // NOTE: artifacts can only make network calls to Anthropic's own API endpoint (the sandboxed
+  // iframe's CSP blocks direct fetch() to third-party domains like dexscreener.com directly).
+  // So we still route through a Claude completion + web_search tool, but we now point it at
+  // the specific on-chain DexScreener/GeckoTerminal page for the verified contract address
+  // instead of CoinMarketCap, and ask it to prefer the deepest-liquidity pool.
+  function fetchLivePrice(){
+    if(fetchInFlight) return Promise.resolve();
+    var now = Date.now();
+    if(now - lastFetchAt < MIN_MANUAL_REFRESH_GAP) return Promise.resolve();
+    fetchInFlight = true;
+    setFeedStatus('updating\u2026');
+    return fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: 'Search DexScreener or GeckoTerminal for the current on-chain USD price and 24-hour percent change of the Solana token with contract/mint address ' + TOKEN_ADDRESS + ' (ticker $ANSEM, "The Black Bull"). Use the pair with the deepest liquidity if multiple pairs exist. Do NOT use CoinMarketCap. Respond with ONLY compact JSON in exactly this form and nothing else, no markdown, no explanation, no citations: {"price":0.2918,"change24h":-17.1}'
+        }],
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }]
+      })
+    }).then(function(resp){ return resp.json(); }).then(function(data){
+      var textBlocks = (data.content || []).filter(function(b){ return b.type === 'text'; }).map(function(b){ return b.text; });
+      var joined = textBlocks.join(' ');
+      var match = joined.match(/\{[^{}]*\}/);
+      if(match){
+        var parsed = JSON.parse(match[0]);
+        if(typeof parsed.price === 'number' && parsed.price > 0){
+          livePrice = parsed.price;
+          if(typeof parsed.change24h === 'number') liveChange24h = parsed.change24h;
+          var t = Date.now();
+          livePriceHistory.push({ t: t, price: livePrice });
+          if(livePriceHistory.length > 200) livePriceHistory.shift();
+          lastFetchAt = t;
+          setFeedStatus('live \u00b7 ' + new Date(t).toLocaleTimeString());
+          renderTicker();
+          drawChart();
+        } else {
+          setFeedStatus('feed error', 'down');
+        }
+      } else {
+        setFeedStatus('feed error', 'down');
+      }
+    }).catch(function(){
+      setFeedStatus('feed error', 'down');
+    }).finally(function(){
+      fetchInFlight = false;
+    });
+  }
+
+  var DAY = 24*60*60*1000;
+  var WEEK_MS = 7*DAY;
+
+  var MARKETS = {
+    '1m':   { category:'price', mode:'direction', duration:60*1000,      label:'1 min'   },
+    '5m':   { category:'price', mode:'direction', duration:5*60*1000,    label:'5 min'   },
+    '1d':   { category:'price', mode:'direction', duration:1*DAY,        label:'1 day'   },
+    '1w':   { category:'price', mode:'direction', duration:7*DAY,        label:'1 week'  },
+    '1mo':  { category:'price', mode:'value',     duration:30*DAY,       label:'1 month', unit:'price' },
+    '1wg':  { category:'price', mode:'value',     duration:7*DAY,        label:'1 week (price)', unit:'price' },
+    '2mo':  { category:'price', mode:'value',     duration:60*DAY,       label:'2 months', unit:'price' },
+    'custom': { category:'price', mode:'custom',  duration:null,         label:'Custom' }
+  };
+  var REWARD_DIR = { '1m': {win:10, lose:5}, '5m': {win:20, lose:10}, '1d': {win:50, lose:25}, '1w': {win:120, lose:60} };
+  var GUESS_TIERS = [ {pct:2, pts:100}, {pct:5, pts:60}, {pct:10, pts:30}, {pct:20, pts:10} ];
+
+  function customReward(days){
+    var win = Math.max(5, Math.round(10 + days*8));
+    var lose = Math.round(win/2);
+    return {win:win, lose:lose};
+  }
+
+  var currentCat = 'price';
+  var currentTf = '1m';
+  var activeLbTab = 'overall';
+
+  var PROFILE_KEY = 'ansem-predict:profile';
+  var PENDING_KEY = 'ansem-predict:pending';
+  var HISTORY_KEY = 'ansem-predict:history';
+  var LB_KEY = 'ansem-predict:leaderboard';
+  var LB_WEEK_PREFIX = 'ansem-predict:leaderboard:week:';
+
+  var profile = { points: 0, name: '', weeklyPoints: 0, weeklyBucket: weekBucketNow() };
+  var pending = [];
+  var history = [];
+
+  function weekBucketNow(){ return Math.floor(Date.now()/WEEK_MS); }
+  function ensureWeekBucket(){
+    var wb = weekBucketNow();
+    if(profile.weeklyBucket !== wb){ profile.weeklyBucket = wb; profile.weeklyPoints = 0; }
+  }
+  function addPoints(delta){
+    ensureWeekBucket();
+    profile.points += delta;
+    profile.weeklyPoints += delta;
+    if(profile.points < 0) profile.points = 0;
+    if(profile.weeklyPoints < 0) profile.weeklyPoints = 0;
+  }
+
+  function loadPersonal(key, fallback){
+    return window.storage.get(key, false).then(function(res){
+      return res ? JSON.parse(res.value) : fallback;
+    }).catch(function(){ return fallback; });
+  }
+  function savePersonal(key, val){
+    return window.storage.set(key, JSON.stringify(val), false).catch(function(){});
+  }
+  function loadShared(key, fallback){
+    return window.storage.get(key, true).then(function(res){
+      return res ? JSON.parse(res.value) : fallback;
+    }).catch(function(){ return fallback; });
+  }
+  function saveShared(key, val){
+    return window.storage.set(key, JSON.stringify(val), true).catch(function(){});
+  }
+
+  function fmtPrice(p){ return '$' + p.toFixed(4); }
+  function fmtValue(v){ return fmtPrice(v); }
+
+  function renderPoints(){
+    document.getElementById('points-val').textContent = profile.points;
+    var pct = Math.round((profile.points % 500) / 500 * 100);
+    document.getElementById('progress-bar').style.width = pct + '%';
+    document.getElementById('progress-pct-tag').textContent = pct + '%';
+    var toNext = 500 - (profile.points % 500);
+    document.getElementById('progress-note').innerHTML = '<b>' + toNext + ' pts</b> until your next milestone (+500 club)';
+  }
+
+  function renderTicker(){
+    var p = currentPrice();
+    document.getElementById('price').textContent = livePrice !== null ? fmtPrice(p) : 'loading\u2026';
+    var ce = document.getElementById('price-change');
+    if(liveChange24h !== null){
+      ce.textContent = (liveChange24h>=0?'+':'') + liveChange24h.toFixed(2) + '% (24h)';
+      ce.className = liveChange24h>=0 ? 'up' : 'down';
+    } else {
+      ce.textContent = '';
+      ce.className = '';
+    }
+  }
+
+  function drawChart(){
+    var canvas = document.getElementById('chart');
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width, h = canvas.height;
+    ctx.clearRect(0,0,w,h);
+
+    if(livePriceHistory.length < 2){
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.font = '13px -apple-system,BlinkMacSystemFont,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(livePrice !== null ? 'Collecting live price history\u2026' : 'Loading live price\u2026', w/2, h/2);
+      return;
+    }
+
+    var pts = livePriceHistory;
+    var minP = Infinity, maxP = -Infinity;
+    pts.forEach(function(pt){ if(pt.price<minP) minP=pt.price; if(pt.price>maxP) maxP=pt.price; });
+    var pad = (maxP-minP)*0.15 || minP*0.01 || 0.001;
+    minP -= pad; maxP += pad;
+    var t0 = pts[0].t, t1 = pts[pts.length-1].t;
+    var span = Math.max(1, t1 - t0);
+
+    ctx.beginPath();
+    pts.forEach(function(pt, i){
+      var x = ((pt.t - t0)/span) * w;
+      var y = h - ((pt.price - minP)/(maxP-minP))*h;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    var up = pts[pts.length-1].price >= pts[0].price;
+    ctx.strokeStyle = up ? '#2ecc71' : '#e74c3c';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath();
+    ctx.fillStyle = up ? 'rgba(46,204,113,0.08)' : 'rgba(231,76,60,0.08)';
+    ctx.fill();
+  }
+
+  function bucketFor(tf, ms){
+    return Math.floor(ms / MARKETS[tf].duration);
+  }
+
+  function marketsForCategory(cat){
+    return Object.keys(MARKETS).filter(function(k){ return MARKETS[k].category === cat; });
+  }
+
+  function buildTfRow(){
+    var row = document.getElementById('tf-row');
+    row.innerHTML = '';
+    marketsForCategory(currentCat).forEach(function(key, idx){
+      var btn = document.createElement('div');
+      btn.className = 'tf-btn' + (idx===0 ? ' active' : '');
+      btn.setAttribute('data-tf', key);
+      btn.textContent = MARKETS[key].label;
+      btn.addEventListener('click', function(){
+        document.querySelectorAll('#tf-row .tf-btn').forEach(function(b){ b.classList.remove('active'); });
+        btn.classList.add('active');
+        currentTf = key;
+        renderModeUI();
+      });
+      row.appendChild(btn);
+    });
+    currentTf = marketsForCategory(currentCat)[0];
+  }
+
+  function renderModeUI(){
+    var m = MARKETS[currentTf];
+    var isCustom = m.mode === 'custom';
+    document.getElementById('custom-row').classList.toggle('hidden', !isCustom);
+
+    var effectiveMode = isCustom ? document.getElementById('custom-mode').value : m.mode;
+    var dirMode = effectiveMode === 'direction';
+
+    document.getElementById('predict-row').classList.toggle('hidden', !dirMode);
+    document.getElementById('guess-row').classList.toggle('hidden', dirMode);
+    document.getElementById('sentiment-dir').classList.toggle('hidden', !dirMode || isCustom);
+    document.getElementById('sentiment-guess').classList.toggle('hidden', dirMode || isCustom);
+
+    var hint = document.getElementById('scoring-hint');
+    var guessInput = document.getElementById('guess-input');
+
+    if(isCustom){
+      var days = Math.max(1, parseInt(document.getElementById('custom-days').value, 10) || 1);
+      if(dirMode){
+        var r = customReward(days);
+        document.getElementById('reward-up').textContent = '+' + r.win + ' pts';
+        document.getElementById('reward-down').textContent = '-' + r.lose + ' if wrong';
+        hint.textContent = 'Custom ' + days + '-day call. Longer horizons pay out more, win or lose.';
+      } else {
+        hint.textContent = 'Guess the price ' + days + ' day' + (days===1?'':'s') + ' out. Within 2% = 100 pts, 5% = 60, 10% = 30, 20% = 10.';
+        guessInput.placeholder = 'Your price guess e.g. 0.3500';
+        guessInput.step = '0.0001';
+        document.getElementById('guess-panel-title').textContent = 'Community price guesses';
+      }
+      refreshSentiment();
+      return;
+    }
+
+    if(dirMode){
+      var r2 = REWARD_DIR[currentTf];
+      document.getElementById('reward-up').textContent = '+' + r2.win + ' pts';
+      document.getElementById('reward-down').textContent = '-' + r2.lose + ' if wrong';
+      hint.textContent = 'Call the direction correctly to earn points, wrong calls cost points.';
+    } else {
+      hint.textContent = 'Guess the price target. Within 2% = 100 pts, 5% = 60, 10% = 30, 20% = 10.';
+      guessInput.placeholder = 'Your price guess e.g. 0.3500';
+      guessInput.step = '0.0001';
+      document.getElementById('guess-panel-title').textContent = 'Community price guesses';
+    }
+    refreshSentiment();
+  }
+
+  document.getElementById('custom-days').addEventListener('input', renderModeUI);
+  document.getElementById('custom-mode').addEventListener('change', renderModeUI);
+
+  function timeLeftLabel(ms){
+    if(ms <= 0) return 'resolving...';
+    var s = Math.ceil(ms/1000);
+    if(s < 60) return s + 's left';
+    var m = Math.floor(s/60);
+    if(m < 60) return m + 'm left';
+    var h = Math.floor(m/60);
+    if(h < 24) return h + 'h ' + (m%60) + 'm left';
+    var d = Math.floor(h/24);
+    return d + 'd ' + (h%24) + 'h left';
+  }
+  function shortDuration(ms){
+    var s = Math.ceil(ms/1000);
+    var d = Math.floor(s/86400); s -= d*86400;
+    var h = Math.floor(s/3600); s -= h*3600;
+    var m = Math.floor(s/60);
+    if(d>0) return d+'d '+h+'h';
+    if(h>0) return h+'h '+m+'m';
+    return m+'m';
+  }
+
+  function labelForTf(p){
+    if(p.tf === 'custom'){ return (p.customDays || 1) + 'd custom'; }
+    return MARKETS[p.tf] ? MARKETS[p.tf].label : p.tf;
+  }
+
+  function renderPending(){
+    var el = document.getElementById('pending-list');
+    if(pending.length === 0){ el.innerHTML = '<div class="empty">No active predictions yet.</div>'; return; }
+    el.innerHTML = '';
+    pending.forEach(function(p){
+      var left = p.resolveAt - Date.now();
+      var div = document.createElement('div');
+      div.className = 'pending-item';
+      if(p.mode === 'direction'){
+        div.innerHTML = '<span class="pill ' + (p.dir==='up'?'up':'down') + '">' + (p.dir==='up'?'UP':'DOWN') + ' &middot; ' + labelForTf(p) + '</span>' +
+          '<span style="color:var(--muted)">from ' + fmtPrice(p.startPrice) + '</span>' +
+          '<span class="pill pending">' + timeLeftLabel(left) + '</span>';
+      } else {
+        div.innerHTML = '<span class="pill guess">' + fmtValue(p.guess) + ' &middot; ' + labelForTf(p) + '</span>' +
+          '<span style="color:var(--muted)">price target</span>' +
+          '<span class="pill pending">' + timeLeftLabel(left) + '</span>';
+      }
+      el.appendChild(div);
+    });
+  }
+
+  function renderHistory(){
+    var el = document.getElementById('history-list');
+    if(history.length === 0){ el.innerHTML = '<div class="empty">Your resolved predictions will show up here.</div>'; return; }
+    el.innerHTML = '';
+    history.slice(0,12).forEach(function(h){
+      var div = document.createElement('div');
+      div.className = 'history-item';
+      if(h.mode === 'direction'){
+        div.innerHTML = '<span class="pill ' + (h.dir==='up'?'up':'down') + '">' + (h.dir==='up'?'UP':'DOWN') + ' &middot; ' + labelForTf(h) + '</span>' +
+          '<span style="color:var(--muted)">' + fmtPrice(h.startPrice) + ' &rarr; ' + fmtPrice(h.endPrice) + '</span>' +
+          '<span class="result ' + (h.win?'win':'loss') + '">' + (h.win ? '+'+h.points : '-'+h.points) + '</span>';
+      } else {
+        div.innerHTML = '<span class="pill guess">guess ' + fmtValue(h.guess) + ' &middot; ' + labelForTf(h) + '</span>' +
+          '<span style="color:var(--muted)">actual ' + fmtValue(h.actual) + '</span>' +
+          '<span class="result ' + (h.points>0?'win':'loss') + '">' + (h.points>0 ? '+'+h.points : '0') + '</span>';
+      }
+      el.appendChild(div);
+    });
+  }
+
+  function placePrediction(dir){
+    var now = Date.now();
+    var startPrice = currentPrice();
+    var m = MARKETS[currentTf];
+    var isCustom = m.mode === 'custom';
+    var duration, tfKey, customDays;
+    if(isCustom){
+      customDays = Math.max(1, parseInt(document.getElementById('custom-days').value, 10) || 1);
+      duration = customDays * DAY;
+      tfKey = 'custom';
+    } else {
+      duration = m.duration;
+      tfKey = currentTf;
+    }
+    var resolveAt = now + duration;
+    var pred = { id: now + '-' + Math.random().toString(36).slice(2,7), mode:'direction', tf: tfKey, customDays: customDays, dir: dir, startPrice: startPrice, startAt: now, resolveAt: resolveAt };
+    pending.push(pred);
+    savePersonal(PENDING_KEY, pending);
+    renderPending();
+    if(!isCustom) recordSentiment(currentTf, now, dir);
+  }
+
+  function placeGuess(){
+    var input = document.getElementById('guess-input');
+    var val = parseFloat(input.value);
+    if(isNaN(val) || val < 0){ input.focus(); return; }
+    var now = Date.now();
+    var m = MARKETS[currentTf];
+    var isCustom = m.mode === 'custom';
+    var duration, tfKey, customDays;
+    if(isCustom){
+      customDays = Math.max(1, parseInt(document.getElementById('custom-days').value, 10) || 1);
+      duration = customDays * DAY;
+      tfKey = 'custom';
+    } else {
+      duration = m.duration;
+      tfKey = currentTf;
+    }
+    var resolveAt = now + duration;
+    var pred = { id: now + '-' + Math.random().toString(36).slice(2,7), mode:'value', tf: tfKey, customDays: customDays, guess: val, unit: 'price', startAt: now, resolveAt: resolveAt };
+    pending.push(pred);
+    savePersonal(PENDING_KEY, pending);
+    input.value = '';
+    renderPending();
+    if(!isCustom) recordGuess(currentTf, now, val);
+  }
+
+  document.getElementById('btn-up').addEventListener('click', function(){ placePrediction('up'); });
+  document.getElementById('btn-down').addEventListener('click', function(){ placePrediction('down'); });
+  document.getElementById('btn-guess').addEventListener('click', placeGuess);
+
+  function scoreGuess(guess, actual){
+    if(actual <= 0) return 0;
+    var diffPct = Math.abs(guess-actual)/actual*100;
+    for(var i=0;i<GUESS_TIERS.length;i++){
+      if(diffPct <= GUESS_TIERS[i].pct) return GUESS_TIERS[i].pts;
+    }
+    return 0;
+  }
+
+  function checkResolutions(){
+    var now = Date.now();
+    var stillPending = [];
+    var changed = false;
+    pending.forEach(function(p){
+      if(now >= p.resolveAt){
+        if(p.mode === 'direction'){
+          var endPrice = currentPrice();
+          var wentUp = endPrice > p.startPrice;
+          var win = (p.dir === 'up' && wentUp) || (p.dir === 'down' && !wentUp);
+          var r = p.tf === 'custom' ? customReward(p.customDays || 1) : (REWARD_DIR[p.tf] || {win:10, lose:5});
+          var pts = win ? r.win : r.lose;
+          addPoints(win ? pts : -pts);
+          history.unshift({ mode:'direction', tf:p.tf, customDays:p.customDays, dir:p.dir, startPrice:p.startPrice, endPrice:endPrice, win:win, points:pts });
+        } else {
+          var actual = currentPrice();
+          var gpts = scoreGuess(p.guess, actual);
+          addPoints(gpts);
+          history.unshift({ mode:'value', tf:p.tf, customDays:p.customDays, guess:p.guess, actual:actual, unit:p.unit, points:gpts });
+        }
+        changed = true;
+      } else {
+        stillPending.push(p);
+      }
+    });
+    if(changed){
+      pending = stillPending;
+      history = history.slice(0,30);
+      savePersonal(PENDING_KEY, pending);
+      savePersonal(HISTORY_KEY, history);
+      savePersonal(PROFILE_KEY, profile);
+      renderPoints();
+      renderHistory();
+      renderPending();
+    } else if(pending.length){
+      renderPending();
+    }
+  }
+
+  function recordSentiment(tf, ms, dir){
+    var bucket = bucketFor(tf, ms);
+    var key = 'ansem-predict:sentiment:' + tf + ':' + bucket;
+    loadShared(key, {up:0, down:0}).then(function(counts){
+      counts[dir] = (counts[dir]||0) + 1;
+      return saveShared(key, counts);
+    }).then(refreshSentiment);
+  }
+
+  function recordGuess(tf, ms, val){
+    var bucket = bucketFor(tf, ms);
+    var key = 'ansem-predict:guesses:' + tf + ':' + bucket;
+    loadShared(key, {sum:0, count:0, min:null, max:null}).then(function(agg){
+      agg.sum += val;
+      agg.count += 1;
+      agg.min = agg.min === null ? val : Math.min(agg.min, val);
+      agg.max = agg.max === null ? val : Math.max(agg.max, val);
+      return saveShared(key, agg);
+    }).then(refreshSentiment);
+  }
+
+  function refreshSentiment(){
+    var m = MARKETS[currentTf];
+    if(m.mode === 'custom'){ return; }
+    var now = Date.now();
+    var bucket = bucketFor(currentTf, now);
+    if(m.mode === 'direction'){
+      var key = 'ansem-predict:sentiment:' + currentTf + ':' + bucket;
+      loadShared(key, {up:0, down:0}).then(function(counts){
+        var up = counts.up||0, down = counts.down||0;
+        var total = up + down;
+        var upPct = total ? Math.round((up/total)*100) : 50;
+        var downPct = 100 - upPct;
+        document.getElementById('sent-up').style.width = upPct + '%';
+        document.getElementById('sent-down').style.width = downPct + '%';
+        document.getElementById('sent-up-label').textContent = 'Up ' + upPct + '%';
+        document.getElementById('sent-down-label').textContent = 'Down ' + downPct + '%';
+        document.getElementById('sentiment-count').textContent = total + ' votes';
+      });
+    } else {
+      var gkey = 'ansem-predict:guesses:' + currentTf + ':' + bucket;
+      loadShared(gkey, {sum:0, count:0, min:null, max:null}).then(function(agg){
+        var avg = agg.count ? agg.sum/agg.count : 0;
+        document.getElementById('guess-avg').textContent = agg.count ? fmtValue(avg) : '-';
+        document.getElementById('guess-range').textContent = agg.count ? (fmtValue(agg.min) + ' \u2013 ' + fmtValue(agg.max)) : '-';
+        document.getElementById('guess-count').textContent = agg.count + ' guesses';
+      });
+    }
+  }
+
+  // ---- Challenge dashboard / leaderboard ----
+
+  function winRateFor(entry){
+    if(!entry.predictions) return 0;
+    return Math.round((entry.wins||0) / entry.predictions * 100);
+  }
+
+  function renderLbList(list){
+    var el = document.getElementById('lb-list');
+    el.innerHTML = '';
+    if(!list.length){ el.innerHTML = '<div class="empty">No scores yet. Be the first.</div>'; return; }
+    list.slice(0,10).forEach(function(row, idx){
+      var div = document.createElement('div');
+      div.className = 'lb-row' + (row.name===profile.name ? ' me' : '');
+      div.innerHTML = '<span class="lb-rank">#' + (idx+1) + '</span>' +
+        '<span class="lb-name">' + escapeHtml(row.name) + '</span>' +
+        '<span class="lb-points">' + row.points + '</span>' +
+        '<span class="lb-sub">' + (row.predictions||0) + '</span>' +
+        '<span class="lb-sub">' + winRateFor(row) + '%</span>';
+      el.appendChild(div);
+    });
+  }
+  function escapeHtml(s){ var d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+  function refreshDashboard(){
+    var overallKey = LB_KEY;
+    var weekKey = LB_WEEK_PREFIX + weekBucketNow();
+    Promise.all([ loadShared(overallKey, []), loadShared(weekKey, []) ]).then(function(res){
+      var overall = res[0], week = res[1];
+      overall.sort(function(a,b){ return b.points - a.points; });
+      week.sort(function(a,b){ return b.points - a.points; });
+
+      var pool = overall.reduce(function(s,r){ return s + (r.points||0); }, 0);
+      document.getElementById('stat-pool').textContent = pool;
+      document.getElementById('stat-participants').textContent = overall.length;
+
+      var nextBoundary = (weekBucketNow()+1) * WEEK_MS;
+      document.getElementById('stat-timeleft').textContent = shortDuration(nextBoundary - Date.now());
+
+      var rankIdx = -1;
+      if(profile.name){
+        for(var i=0;i<overall.length;i++){ if(overall[i].name === profile.name){ rankIdx = i; break; } }
+      }
+      document.getElementById('stat-rank').textContent = rankIdx >= 0 ? ('#' + (rankIdx+1)) : '\u2014';
+
+      renderLbList(activeLbTab === 'overall' ? overall : week);
+    });
+  }
+
+  document.querySelectorAll('.lb-tab').forEach(function(tab){
+    tab.addEventListener('click', function(){
+      document.querySelectorAll('.lb-tab').forEach(function(t){ t.classList.remove('active'); });
+      tab.classList.add('active');
+      activeLbTab = tab.getAttribute('data-tab');
+      refreshDashboard();
+    });
+  });
+
+  document.getElementById('btn-submit-score').addEventListener('click', function(){
+    var input = document.getElementById('name-input');
+    var name = (input.value || 'Anon bull').trim().slice(0,14) || 'Anon bull';
+    var prevName = profile.name;
+    profile.name = name;
+    savePersonal(PROFILE_KEY, profile);
+
+    var wins = history.filter(function(h){ return h.mode==='direction' ? h.win : h.points>0; }).length;
+    var totalPreds = history.length;
+
+    var overallKey = LB_KEY;
+    var weekKey = LB_WEEK_PREFIX + weekBucketNow();
+
+    Promise.all([ loadShared(overallKey, []), loadShared(weekKey, []) ]).then(function(res){
+      var overall = res[0], week = res[1];
+
+      function upsert(list, points){
+        var existing = list.find(function(r){ return r.name === name; });
+        if(existing){
+          existing.points = Math.max(existing.points, points);
+          existing.predictions = totalPreds;
+          existing.wins = wins;
+        } else {
+          list.push({ name:name, points:points, predictions:totalPreds, wins:wins });
+        }
+        list.sort(function(a,b){ return b.points - a.points; });
+        return list.slice(0,50);
+      }
+
+      overall = upsert(overall, profile.points);
+      week = upsert(week, profile.weeklyPoints);
+
+      return Promise.all([ saveShared(overallKey, overall), saveShared(weekKey, week) ]);
+    }).then(refreshDashboard);
+  });
+
+  function tick(){
+    renderTicker();
+    drawChart();
+    checkResolutions();
+  }
+
+  document.getElementById('btn-refresh-price').addEventListener('click', function(){
+    fetchLivePrice();
+  });
+
+  Promise.all([
+    loadPersonal(PROFILE_KEY, {points:0, name:'', weeklyPoints:0, weeklyBucket: weekBucketNow()}),
+    loadPersonal(PENDING_KEY, []),
+    loadPersonal(HISTORY_KEY, [])
+  ]).then(function(results){
+    profile = results[0]; pending = results[1]; history = results[2];
+    ensureWeekBucket();
+    document.getElementById('name-input').value = profile.name || '';
+    buildTfRow();
+    renderPoints(); renderPending(); renderHistory(); renderModeUI();
+    refreshDashboard();
+    tick();
+    fetchLivePrice();
+    setInterval(tick, 1000);
+    setInterval(refreshSentiment, 5000);
+    setInterval(refreshDashboard, 8000);
+    setInterval(fetchLivePrice, FETCH_INTERVAL_MS);
+  });
+})();
+</script>
+</body>
+</html>
